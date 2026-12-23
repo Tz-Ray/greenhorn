@@ -17,3 +17,11 @@ version = "0.1.0"
 [[package]]
 name = "school"
 version = "0.1.0"
+
+[[package]]
+name = "web"
+version = "0.1.0"
+dependencies = [
+ "lander",
+ "school",
+]

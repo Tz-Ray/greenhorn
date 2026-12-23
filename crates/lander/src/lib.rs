@@ -11,7 +11,7 @@ pub use craft::{Craft, Outcome};
 
 use control::{Command, State, estimate, guide, steer};
 use craft::{Actuators, Sensors};
-use fixed::Fix;
+use fixed::{Fix, random_bits};
 
 /// A craft with its computer
 #[derive(Clone, Debug)]
@@ -42,6 +42,9 @@ impl Flight {
 
     /// One millisecond
     pub fn step(&mut self) {
+        if self.craft.outcome != Outcome::Flying {
+            return;
+        }
         self.craft.step(&self.actuators, &mut self.sensors);
         self.fuel += i64::from(self.craft.thrust);
         let steps = self.craft.steps;
@@ -67,19 +70,22 @@ impl Flight {
         }
     }
 
-    /// To the end. `flips`: at which millisecond which bit flips, in this order. The bits of the second pilot follow those of the first.
+    /// Flips a bit of a brain. The bits of the second one follow those of the first.
+    pub fn flip(&mut self, mut bit: usize) {
+        for brain in &mut self.team {
+            if bit < brain.bits() {
+                return brain.flip(bit);
+            }
+            bit -= brain.bits();
+        }
+    }
+
+    /// To the end. `flips`: at which millisecond which bit flips, in this order.
     pub fn finish(&mut self, flips: &[(u32, usize)]) -> Outcome {
         let mut next = flips.iter().peekable();
         while self.craft.outcome == Outcome::Flying {
             while let Some((_, bit)) = next.next_if(|(at, _)| *at <= self.craft.steps) {
-                let mut bit = *bit;
-                for brain in &mut self.team {
-                    if bit < brain.bits() {
-                        brain.flip(bit);
-                        break;
-                    }
-                    bit -= brain.bits();
-                }
+                self.flip(*bit);
             }
             self.step();
         }
@@ -95,4 +101,19 @@ impl Flight {
 /// From whole numbers with 16 bits after the point
 pub fn real(x: Fix) -> f64 {
     f64::from(x) / 65536.0
+}
+
+/// Which of so many bits flip, and at which millisecond of the first 40 seconds: `rate` of 1000 on average
+pub fn storm(seed: u32, bits: usize, rate: f64) -> Vec<(u32, usize)> {
+    let mut random = seed.wrapping_mul(2_654_435_769) | 1;
+    (0..4).for_each(|_| _ = random_bits(&mut random));
+    let chance = (rate / 1000.0 * 4_294_967_296.0) as u32;
+    let mut flips = Vec::new();
+    for bit in 0..bits {
+        if random_bits(&mut random) < chance {
+            flips.push((random_bits(&mut random) % 40_000, bit));
+        }
+    }
+    flips.sort_unstable();
+    flips
 }

@@ -1,6 +1,6 @@
 //! Lessons: many flights, then one small change of all weights
 
-use crate::flight::{End, Recorder};
+use crate::flight::{End, Moment, Recorder};
 use crate::pilot::{MOST as HEAVIEST, Pilot};
 use crate::random::Random;
 
@@ -54,7 +54,8 @@ pub struct Plan {
 
 /// Flies some of the landings of a lesson and learns from them. The weights are whole numbers in flight. That is ignored when it comes to how
 /// they should change, or nobody could learn: a small change of a whole number is none.
-pub fn practise(plan: &Plan, flights: std::ops::Range<usize>) -> Sum {
+/// `watch` gets each flight: its number, its end and all of its moments.
+pub fn practise(plan: &Plan, flights: std::ops::Range<usize>, watch: &mut dyn FnMut(usize, &End, &[Moment])) -> Sum {
     let mut recorder = Recorder::default();
     let size = plan.weights.len();
     let mut sum = Sum { slopes: vec![0.0; size], ..Sum::default() };
@@ -81,6 +82,7 @@ pub fn practise(plan: &Plan, flights: std::ops::Range<usize>) -> Sum {
             let part = 1.0 / size.max(MOST);
             sum.slopes.iter_mut().zip(&slopes).for_each(|(a, b)| *a += part * b);
         }
+        watch(i, &end, recorder.moments());
         sum.ends.push(end);
     }
     sum
@@ -97,11 +99,11 @@ impl School {
         let plan = self.plan();
         let share = |t: usize| t * self.flights / threads..(t + 1) * self.flights / threads;
         let sums: Vec<Sum> = if threads == 1 {
-            vec![practise(&plan, share(0))]
+            vec![practise(&plan, share(0), &mut |_, _, _| ())]
         } else {
             std::thread::scope(|s| {
                 let plan = &plan;
-                let all: Vec<_> = (0..threads).map(|t| s.spawn(move || practise(plan, share(t)))).collect();
+                let all: Vec<_> = (0..threads).map(|t| s.spawn(move || practise(plan, share(t), &mut |_, _, _| ()))).collect();
                 all.into_iter().map(|t| t.join().expect("a flight failed")).collect()
             })
         };

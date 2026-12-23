@@ -16,22 +16,22 @@ defaults:
 jobs:
   pilot:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
         neurons: [2, 3, 4, 8, 16, 24]
-        flips: [0, 0.002, 0.005, 0.01]
+        flips: [0, 0.005, 0.01, 0.02]
         exclude: # the small ones are only for finding out how small a pilot can be
-          - { neurons: 2, flips: 0.002 }
           - { neurons: 2, flips: 0.005 }
           - { neurons: 2, flips: 0.01 }
-          - { neurons: 3, flips: 0.002 }
+          - { neurons: 2, flips: 0.02 }
           - { neurons: 3, flips: 0.005 }
           - { neurons: 3, flips: 0.01 }
-          - { neurons: 4, flips: 0.002 }
+          - { neurons: 3, flips: 0.02 }
           - { neurons: 4, flips: 0.005 }
           - { neurons: 4, flips: 0.01 }
+          - { neurons: 4, flips: 0.02 }
     env:
       LESSONS: ${{ inputs.lessons }}
       SEEDS: ${{ inputs.seeds }}

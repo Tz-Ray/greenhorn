@@ -47,18 +47,28 @@ fn options() -> Option<Options> {
 /// A file has the weights of a pilot in 32nds, one neuron on each line.
 pub fn read(path: &str) -> Result<Vec<i8>, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
-    let weights: Result<Vec<i8>, _> = text.lines().filter(|l| !l.starts_with('#')).flat_map(str::split_whitespace).map(str::parse).collect();
-    weights.map_err(|e| format!("{path}: {e}"))
+    parse(&text).map_err(|e| format!("{path}: {e}"))
 }
 
-fn write(path: &str, neurons: usize, weights: &[i8], about: &str) -> std::io::Result<()> {
+fn parse(text: &str) -> Result<Vec<i8>, String> {
+    let words = text.lines().filter(|l| !l.starts_with('#')).flat_map(str::split_whitespace);
+    let weights = words.map(|w| w.parse().map_err(|e| format!("{w}: {e}"))).collect::<Result<Vec<i8>, _>>()?;
+    if weights.len() < 10 || weights.len() % 8 != 2 { Err(format!("no pilot has {} weights", weights.len())) } else { Ok(weights) }
+}
+
+fn format(weights: &[i8], about: &str) -> String {
+    let neurons = weights.len() / 8;
     let (inner, outer) = weights.split_at(neurons * 6);
-    let line = |w: &[i8]| w.iter().map(|w| format!("{w:4}")).collect::<String>() + "\n";
+    let line = |w: &[i8]| w.iter().map(|w| format!("{w:5}")).collect::<String>() + "\n";
     let rows: String = inner.chunks(6).chain(outer.chunks(neurons + 1)).map(line).collect();
+    format!("# {about}\n{rows}")
+}
+
+fn write(path: &str, text: &str) -> std::io::Result<()> {
     if let Some(folder) = Path::new(path).parent() {
         std::fs::create_dir_all(folder)?;
     }
-    std::fs::write(path, format!("# {about}\n{rows}"))
+    std::fs::write(path, text)
 }
 
 fn train(o: &Options) -> Result<(), String> {
@@ -66,30 +76,44 @@ fn train(o: &Options) -> Result<(), String> {
     if !(1..=64).contains(&neurons) {
         return Err("a pilot has 1 to 64 neurons".into());
     }
-    let mut best: Option<(f64, u64, Vec<i8>)> = None;
+    // Landings that choose the best pilot are others than those that `exam` counts.
+    let score = |weights: &[i8], flights| {
+        let e = exam(&[weights.to_vec()], flights, o.threads, 0x1000_0000, 1000.0 * o.flips);
+        // 10 m/s of fuel are worth as much as one landing in 1000.
+        e.landed - 1e-4 * e.fuel
+    };
+    let mut best = (f64::MIN, 0, vec![]);
     for seed in 1..=o.seeds {
         let mut school = School::new(neurons, seed);
         (school.flips, school.thrift) = (o.flips, o.thrift);
         let mut ready = None;
-        for i in 0..o.lessons {
+        // The last lesson is not always the best.
+        let mut own = (f64::MIN, 0, school.pilot.whole());
+        for i in 1..=o.lessons {
             let l = school.lesson(o.threads as usize);
             if ready.is_none() && l.height >= 1500.0 && l.landed > 0.95 {
                 ready = Some(i);
             }
+            if i == o.lessons || i % 25 == 0 && ready.is_some() && l.landed > 0.95 {
+                let weights = school.pilot.whole();
+                if score(&weights, 200) > own.0 - 0.005 {
+                    let s = score(&weights, 2000);
+                    if s > own.0 {
+                        own = (s, i, weights);
+                    }
+                }
+            }
         }
-        let weights = school.pilot.whole();
-        let e = exam(&[weights.clone()], o.flights, o.threads, 0x1000_0000);
-        println!("{neurons} neurons, seed {seed}, {}: {e}", ready.map_or("never ready".into(), |n| format!("ready after {n} lessons")));
-        // Of two that land as often, the thriftier one
-        let score = e.landed - e.fuel * 1e-5;
-        if best.as_ref().is_none_or(|b| score > b.0) {
-            best = Some((score, seed, weights));
+        let e = exam(std::slice::from_ref(&own.2), o.flights, o.threads, 0, 0.0);
+        let ready = ready.map_or("never ready".into(), |n| format!("ready after {n} lessons"));
+        println!("{neurons} neurons, seed {seed}, {ready}, best after {}: {e}", own.1);
+        if own.0 > best.0 {
+            best = (own.0, seed, own.2);
         }
     }
-    let (_, seed, weights) = best.ok_or("nobody was trained")?;
-    let about = format!("{neurons} neurons, seed {seed} of {}, {} lessons, flips {}, thrift {}", o.seeds, o.lessons, o.flips, o.thrift);
+    let about = format!("{neurons} neurons, seed {} of {}, {} lessons, flips {}, thrift {}", best.1, o.seeds, o.lessons, o.flips, o.thrift);
     if let Some(out) = &o.out {
-        write(out, neurons, &weights, &about).map_err(|e| format!("{out}: {e}"))?;
+        write(out, &format(&best.2, &about)).map_err(|e| format!("{out}: {e}"))?;
     }
     Ok(())
 }
@@ -100,9 +124,9 @@ fn run() -> Result<(), String> {
     match o.words[0].as_str() {
         "train" => train(&o),
         "exam" => {
-            println!("escapement: {}", exam(&[], o.flights, o.threads, 0));
+            println!("escapement: {}", exam(&[], o.flights, o.threads, 0, 0.0));
             for word in &o.words[1..] {
-                println!("{word}: {}", exam(&team(word)?, o.flights, o.threads, 0));
+                println!("{word}: {}", exam(&team(word)?, o.flights, o.threads, 0, 0.0));
             }
             Ok(())
         }
@@ -116,5 +140,17 @@ fn main() {
     if let Err(message) = run() {
         eprintln!("{message}");
         std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_is_written_can_be_read() {
+        let weights: Vec<i8> = (0..66).map(|i| if i % 3 == 0 { -128 } else { (i * 37 % 256) as u8 as i8 }).collect();
+        assert_eq!(parse(&format(&weights, "8 neurons")), Ok(weights));
+        assert!(parse("1 2 3").is_err());
     }
 }

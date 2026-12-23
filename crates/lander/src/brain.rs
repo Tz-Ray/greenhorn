@@ -46,7 +46,7 @@ impl Brain {
             weights.iter().zip(values).map(|(w, v)| i32::from(*w) * v).sum::<i32>() / 32
         };
         let mut neurons = [0; 65];
-        for (n, w) in neurons.iter_mut().zip(inner.chunks_exact(SENSES + 1)) {
+        for (n, w) in neurons.iter_mut().zip(inner.as_chunks::<{ SENSES + 1 }>().0) {
             *n = sum(w, &mut senses.iter().copied()).clamp(-ONE, ONE);
         }
         neurons[self.neurons] = ONE;

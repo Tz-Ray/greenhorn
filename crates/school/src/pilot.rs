@@ -77,7 +77,7 @@ impl Pilot {
         ];
         let (first, second) = self.weights.split_at(self.neurons * (SENSES + 1));
         thought.inner.clear();
-        thought.inner.extend(first.chunks_exact(SENSES + 1).map(|w| {
+        thought.inner.extend(first.as_chunks::<{ SENSES + 1 }>().0.iter().map(|w| {
             let sum: f64 = w.iter().zip(&thought.senses).map(|(w, s)| w * s).sum::<f64>() + w[SENSES];
             neuron(sum)
         }));

@@ -12,7 +12,7 @@ pub const fn times(a: Fix, b: Fix) -> Fix {
 
 /// Off by less than 0.0002. Any angle will do.
 pub fn sine(angle: Fix) -> Fix {
-    let turn = (i64::from(angle) * 683_565_276 >> 16) as u32;
+    let turn = ((i64::from(angle) * 683_565_276) >> 16) as u32;
     let mut quarter = turn as i32;
     if !(-0x4000_0000..=0x4000_0000).contains(&quarter) {
         quarter = 0x8000_0000_u32.wrapping_sub(turn) as i32;
@@ -23,7 +23,7 @@ pub fn sine(angle: Fix) -> Fix {
 }
 
 pub fn cosine(angle: Fix) -> Fix {
-    sine(angle.wrapping_add(fix(1.570_796_3)))
+    sine(angle.wrapping_add(fix(std::f64::consts::FRAC_PI_2)))
 }
 
 /// Rounded down. 0 for negative numbers.

@@ -1,6 +1,6 @@
 //! Landings on the lander itself, that is, in whole numbers and with its own estimate of where it is
 
-use lander::{Brain, Flight, Outcome};
+use lander::{Brain, Flight, Outcome, storm};
 use std::fmt;
 
 /// Means over the flights that landed
@@ -24,11 +24,13 @@ pub fn all<T: Send>(count: u32, threads: u32, f: impl Fn(u32) -> T + Sync) -> Ve
     (0..count as usize).filter_map(|i| parts[i % threads as usize].pop()).collect()
 }
 
-/// Flies the landings after `first`. `team`: who flies. Nobody: escapement's own guidance; several: they vote.
-pub fn exam(team: &[Vec<i8>], flights: u32, threads: u32, first: u32) -> Exam {
+/// Flies the landings after `first`. `team`: who flies. Nobody: escapement's own guidance; several: they vote. `rate`: how many of 1000 bits flip
+/// on the way
+pub fn exam(team: &[Vec<i8>], flights: u32, threads: u32, first: u32, rate: f64) -> Exam {
+    let bits = team.iter().map(|w| 8 * w.len()).sum();
     let ends = all(flights, threads, |i| {
         let mut flight = Flight::new(first + 1 + i, team.iter().cloned().map(Brain::new).collect());
-        let landed = flight.finish(&[]) == Outcome::Landed;
+        let landed = flight.finish(&storm(first + 1 + i, bits, rate)) == Outcome::Landed;
         let meter = |x: i64| x as f64 / 4_294_967_296.0;
         let c = &flight.craft;
         landed.then(|| [flight.fuel(), f64::from(c.steps) / 1000.0, -meter(c.vy), meter(c.x).abs()])

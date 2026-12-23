@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { Ask, Engine } from '../src/engine.ts';
+import { difference, flipped, neuronsOf, place, read, weightAt } from '../src/pilot.ts';
+
+const ROOT = new URL('../../', import.meta.url);
+const engine = new Engine(new WebAssembly.Module(readFileSync(new URL('target/wasm32-unknown-unknown/wasm/web.wasm', ROOT))));
+
+test('every weight has a place of its own', () => {
+    for (const neurons of [2, 8, 24]) {
+        const places = new Set<string>();
+        for (let i = 0; i < 8 * neurons + 2; i++) {
+            const { row, column } = place(i, neurons);
+            assert.equal(weightAt(row, column, neurons), i);
+            places.add(`${row} ${column}`);
+        }
+        assert.equal(places.size, 8 * neurons + 2);
+        assert.equal(weightAt(neurons, 0, neurons), -1);
+        assert.equal(weightAt(0, 8, neurons), -1);
+    }
+});
+
+test('flipping a bit twice changes nothing', () => {
+    for (let value = -128; value < 128; value++) {
+        for (let bit = 0; bit < 8; bit++) {
+            const other = flipped(value, bit);
+            assert.ok(other >= -128 && other < 128 && other !== value);
+            assert.equal(flipped(other, bit), value);
+            assert.deepEqual(difference(Int8Array.of(3, value), Int8Array.of(3, other)), [8 + bit]);
+        }
+    }
+});
+
+test('the pilots land, also when a bit flips and is put right before it is used', () => {
+    for (const file of readdirSync(new URL('pilots', ROOT)).filter((f) => f.endsWith('.txt'))) {
+        const weights = read(readFileSync(new URL(`pilots/${file}`, ROOT), 'utf8'));
+        const [landed] = engine.ask(Ask.exam, [1, 100, 0, 1, ...weights]);
+        assert.ok(landed! >= 98, `${file}: ${landed} of 100`);
+        assert.ok(Number.isInteger(neuronsOf(weights)));
+        // The same landing twice: as the exam flies it, and step by step
+        engine.ask(Ask.launch, [5, 1, ...weights]);
+        engine.ask(Ask.fly, [30, 9]);
+        let state = engine.ask(Ask.fly, [5, 9]);
+        while (state[0] === 0) state = engine.ask(Ask.fly, [16]);
+        const [alone, fuel] = engine.ask(Ask.exam, [5, 1, 0, 1, ...weights]);
+        assert.equal(state[0] === 1, alone === 1);
+        assert.ok(Math.abs(state[9]! - fuel!) < 1e-9);
+    }
+});

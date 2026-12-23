@@ -1,8 +1,7 @@
 //! What flipped bits do to a pilot
 
 use crate::Options;
-use crate::exam::all;
-use lander::fixed::random_bits;
+use crate::exam::{all, exam};
 use lander::{Brain, Flight, Outcome};
 
 /// Flips each bit before the flight, one after the other, and prints how many of the landings fail.
@@ -30,22 +29,7 @@ pub fn harm(teams: &[(&str, Vec<Vec<i8>>)], o: &Options) -> Result<(), String> {
     println!("{:>8}{}", "bits", rates.iter().map(|r| format!("{r:8}")).collect::<String>());
     for (name, team) in teams {
         let bits: usize = team.iter().map(|w| 8 * w.len()).sum();
-        let landed = rates.map(|rate| {
-            let good = all(o.flights, o.threads, |i| {
-                let mut random = (i + 1).wrapping_mul(2_654_435_769) | 1;
-                (0..4).for_each(|_| _ = random_bits(&mut random));
-                let chance = (rate / 1000.0 * 4_294_967_296.0) as u32;
-                let mut flips = Vec::new();
-                for bit in 0..bits {
-                    if random_bits(&mut random) < chance {
-                        flips.push((random_bits(&mut random) % 40_000, bit));
-                    }
-                }
-                flips.sort_unstable();
-                Flight::new(i + 1, team.iter().cloned().map(Brain::new).collect()).finish(&flips) == Outcome::Landed
-            });
-            100.0 * good.iter().filter(|g| **g).count() as f64 / f64::from(o.flights)
-        });
+        let landed = rates.map(|rate| 100.0 * exam(team, o.flights, o.threads, 0, rate).landed);
         println!("{bits:8}{}   {name}", landed.iter().map(|l| format!("{l:7.1}%")).collect::<String>());
     }
     Ok(())

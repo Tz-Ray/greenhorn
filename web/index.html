@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>greenhorn</title>
+<meta name="description" content="Watch a small neural network learn to land on Mars, then flip bits in its brain.">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<main id="stage">
+    <canvas id="scene" role="img" aria-label="The lander above Mars"></canvas>
+    <dl id="dials" hidden>
+        <div><dt>Height</dt><dd id="height"></dd></div>
+        <div><dt>Falling</dt><dd id="falling"></dd></div>
+        <div><dt>Sideways</dt><dd id="sideways"></dd></div>
+        <div><dt>Fuel used</dt><dd id="fuel"></dd></div>
+    </dl>
+    <p id="fate" role="status"></p>
+    <div id="pace">
+        <button id="pause" type="button">Pause</button>
+        <button id="fast" type="button" aria-pressed="true">4× speed</button>
+    </div>
+</main>
+<aside id="panel">
+    <header>
+        <h1>greenhorn</h1>
+        <p id="lead"></p>
+    </header>
+    <section>
+        <h2>Who flies</h2>
+        <label>Pilot <select id="who"></select></label>
+    </section>
+    <form id="teach">
+        <h2>Teach a new one</h2>
+        <label>Neurons <select id="neurons"></select></label>
+        <label class="check"><input id="harden" type="checkbox"> <span>Flip some of its bits while it practises</span></label>
+        <button id="go" class="main" type="submit" disabled>Start from nothing</button>
+        <div id="course" hidden>
+            <canvas id="curve" role="img" aria-label="Share of practice landings that succeed, lesson by lesson"></canvas>
+            <p id="lesson"></p>
+        </div>
+    </form>
+    <footer>
+        <p>Pilots learn on simulated landings, by working out how each weight changed the outcome. What flies here is the same whole-number program that runs on a microcontroller. Fuel counts as the speed it could have given.</p>
+    </footer>
+</aside>
+<section id="brain">
+    <header>
+        <h2>Its whole brain: <span id="size"></span></h2>
+        <p id="verdict" role="status"></p>
+        <p id="thrift"></p>
+        <div class="bar" id="bar" aria-hidden="true"><i id="share"></i></div>
+    </header>
+    <div id="heads" aria-hidden="true"><span>side</span><span>drift</span><span>√height</span><span>fall</span><span>ground</span><span>always</span><span class="act">thrust</span><span class="act">tilt</span></div>
+    <canvas id="bits" tabindex="0" role="application" aria-label="All bits of the brain. Click one to flip it, or move with the arrow keys and press Space."></canvas>
+    <p id="about"></p>
+    <div class="row">
+        <button id="shoot" type="button">Flip one at random</button>
+        <button id="heal" type="button" disabled>Heal</button>
+        <button id="weak" type="button">Find weak spots</button>
+    </div>
+    <label class="slide">Radiation <input id="rays" type="range" min="0" max="5" step="1" value="0"> <output id="rate"></output></label>
+</section>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

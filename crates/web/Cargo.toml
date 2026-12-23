@@ -1,0 +1,17 @@
+[package]
+name = "web"
+description = "Teaches and flies pilots for a web page"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+lander = { path = "../lander" }
+school = { path = "../school" }
+
+[lints]
+workspace = true
