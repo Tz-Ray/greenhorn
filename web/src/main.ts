@@ -4,7 +4,7 @@ import { Bits } from './bits.ts';
 import { fit } from './canvas.ts';
 import { Crew } from './crew.ts';
 import { Ask, Engine } from './engine.ts';
-import { difference, flipped, neuronsOf, read, type Weights } from './pilot.ts';
+import { difference, flipped, law, neuronsOf, read, type Weights } from './pilot.ts';
 import { GOOD, Scene, type Craft, type Way } from './scene.ts';
 
 const get = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -39,13 +39,13 @@ const pilots: Pilot[] = pilotTexts
     .map(({ name, text }) => ({ weights: read(text), hard: name.endsWith('-hard') }))
     .sort((a, b) => a.weights.length - b.weights.length || Number(a.hard) - Number(b.hard))
     .map(({ weights, hard }) => ({ name: `${neuronsOf(weights)} neurons, ${weights.length} bytes${hard ? ', hardened' : ''}`, weights }));
-pilots.push({ name: 'Hand-written, no brain', weights: new Int8Array(0) });
+pilots.push({ name: 'Formulas, no brain', weights: new Int8Array(0) });
 
 let pilot = pilots[0]!;
 /** The brain as it is now, with all flipped bits */
 let weights: Weights = pilot.weights.slice();
 let weak: { failed: Int16Array; of: number } | undefined;
-/** Fuel of the hand-written program */
+/** Fuel of the formulas */
 let usual = 0;
 
 // ---- The brain
@@ -63,12 +63,32 @@ function flip(which: number[]): void {
 
 function look(): void {
     const has = weights.length > 0;
-    for (const id of ['heads', 'bits']) get(id).hidden = !has;
+    for (const id of ['heads', 'bits', 'law', 'reading']) get(id).hidden = !has;
+    if (has) readLaw();
     get('size').textContent = has ? `${count(weights.length, 'byte')}, ${count(neuronsOf(weights), 'neuron')}` : 'none';
     if (has) bits.show(weights, pilot.weights, weak);
-    else get('about').textContent = 'This one follows formulas that a person wrote. There are no weights to hit.';
+    else get('about').textContent = 'This one follows fixed formulas and never learned anything. There are no weights to hit.';
     heal.disabled = teaching !== undefined || difference(weights, pilot.weights).length === 0;
     shoot.disabled = weakButton.disabled = rays.disabled = teaching !== undefined || !has;
+}
+
+/** The weights in plain words, and what has changed since they were learned */
+function readLaw(): void {
+    const [now, learned] = [law(weights), law(pilot.weights)];
+    const number = (x: number, digits: number): string => (Number.isFinite(x) && Math.abs(x) < 1000 ? x.toFixed(digits).replace('-', '−') : '?');
+    const line = (id: string, key: keyof typeof now, digits: number, unit: string): void => {
+        const [is, was] = [number(now[key], digits), number(learned[key], digits)];
+        const old = document.createElement('small');
+        old.textContent = is === was ? '' : ` was ${was}`;
+        get(id).replaceChildren(is + unit, old);
+        get(id).classList.toggle('hurt', is !== was);
+    };
+    line('law-fall', 'fall', 2, ' × √height');
+    line('law-push', 'push', 1, ' m/s²');
+    line('law-side', 'side', 1, '°');
+    line('law-drift', 'drift', 1, '°');
+    line('law-more', 'more', 1, ' m/s²');
+    line('law-lean', 'lean', 1, '°');
 }
 
 /** The map of weak spots is only true for the brain it was made of. */
@@ -97,7 +117,7 @@ async function examine(): Promise<void> {
             const landed = `${sum[0]} of ${EXAM} landings succeed`;
             const fuel = sum[0]! > 0 ? sum[1]! / sum[0]! : 0;
             verdict.textContent = hurt > 0 ? `With ${count(hurt, 'bit')} flipped, ${landed}.` : `${landed}.`;
-            get('thrift').textContent = `${fuel.toFixed(0)} m/s of fuel each${brain.length > 0 && usual > 0 ? `; the hand-written program needs ${usual.toFixed(0)}` : ''}.`;
+            get('thrift').textContent = `${fuel.toFixed(0)} m/s of fuel each${brain.length > 0 && usual > 0 ? `; the formulas need ${usual.toFixed(0)}` : ''}.`;
             if (sum[0] === 0) get('thrift').textContent = 'Nobody gets down in one piece.';
             get('bar').hidden = false;
             const part = sum[0]! / EXAM;

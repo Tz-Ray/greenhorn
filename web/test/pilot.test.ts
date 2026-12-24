@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { Ask, Engine } from '../src/engine.ts';
-import { difference, flipped, neuronsOf, place, read, weightAt } from '../src/pilot.ts';
+import { difference, flipped, law, neuronsOf, place, read, weightAt } from '../src/pilot.ts';
 
 const ROOT = new URL('../../', import.meta.url);
 const engine = new Engine(new WebAssembly.Module(readFileSync(new URL('target/wasm32-unknown-unknown/wasm/web.wasm', ROOT))));
@@ -30,6 +30,18 @@ test('flipping a bit twice changes nothing', () => {
             assert.deepEqual(difference(Int8Array.of(3, value), Int8Array.of(3, other)), [8 + bit]);
         }
     }
+});
+
+test('a pilot can be read', () => {
+    // The first neuron feels only how fast it falls, the second one place and drift.
+    const weights = Int8Array.of(0, 0, -32, -64, 0, 8, 32, 32, 0, 0, 0, 0, 32, 0, 16, 0, -32, 64);
+    const read = law(weights);
+    assert.equal(read.push, 0.5);
+    assert.equal(read.fall, 1);
+    assert.equal(read.more, 4 * (0.25 + 0.5));
+    assert.ok(Math.abs(read.lean - 180 / Math.PI) < 1e-12);
+    assert.ok(Math.abs(read.side - ((0.5 / 32) * 180) / Math.PI) < 1e-12);
+    assert.ok(Math.abs(read.drift - ((0.5 / 8) * 180) / Math.PI) < 1e-12);
 });
 
 test('the pilots land, also when a bit flips and is put right before it is used', () => {

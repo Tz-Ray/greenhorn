@@ -1,10 +1,10 @@
-name: train # trains the pilots in pilots/ anew
+name: train # the course from which the pilots in pilots/ come; takes hours of processor time
 
 on:
   workflow_dispatch:
     inputs:
-      lessons: { description: Lessons for each pilot, default: "2000" }
-      seeds: { description: How many pilots of each kind to choose from, default: "8" }
+      lessons: { description: Lessons for each pilot, default: "1500" }
+      seeds: { description: How many pilots of each kind, default: "8" }
 
 permissions:
   contents: read
@@ -20,33 +20,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        neurons: [2, 3, 4, 8, 16, 24]
-        flips: [0, 0.005, 0.01, 0.02]
-        exclude: # the small ones are only for finding out how small a pilot can be
-          - { neurons: 2, flips: 0.005 }
-          - { neurons: 2, flips: 0.01 }
-          - { neurons: 2, flips: 0.02 }
-          - { neurons: 3, flips: 0.005 }
-          - { neurons: 3, flips: 0.01 }
-          - { neurons: 3, flips: 0.02 }
-          - { neurons: 4, flips: 0.005 }
-          - { neurons: 4, flips: 0.01 }
-          - { neurons: 4, flips: 0.02 }
+        kind: [2-0, 3-0, 4-0, 8-0, 8-0.005, 8-0.01, 8-0.02, 24-0, 24-0.01] # neurons, and the share of bits flipped in lessons
     env:
       LESSONS: ${{ inputs.lessons }}
       SEEDS: ${{ inputs.seeds }}
-      PILOT: ${{ matrix.neurons }}-${{ matrix.flips }}
-      NEURONS: ${{ matrix.neurons }}
-      FLIPS: ${{ matrix.flips }}
+      KIND: ${{ matrix.kind }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - run: cargo build --release -p greenhorn
       - run: |
-          target/release/greenhorn train "$NEURONS" --flips "$FLIPS" --seeds "$SEEDS" --lessons "$LESSONS" --flights 10000 \
-            --threads "$(nproc)" --out "out/$PILOT.txt" | tee "out-$PILOT.log"
-          mv "out-$PILOT.log" "out/$PILOT.log"
-          target/release/greenhorn harm "out/$PILOT.txt" --flights 2000 --threads "$(nproc)" | tee "out/$PILOT.harm"
+          mkdir -p "out/$KIND"
+          target/release/greenhorn train "${KIND%-*}" --flips "${KIND#*-}" --seeds "$SEEDS" --lessons "$LESSONS" --flights 10000 \
+            --threads "$(nproc)" --out "out/$KIND" | tee "out/$KIND.log"
+          target/release/greenhorn harm "out/$KIND" --flights 1000 --threads "$(nproc)" | tee "out/$KIND.harm"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
-        with: { name: "pilot-${{ matrix.neurons }}-${{ matrix.flips }}", path: out }
+        with: { name: "pilots-${{ matrix.kind }}", path: out }

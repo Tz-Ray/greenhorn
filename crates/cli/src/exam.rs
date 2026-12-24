@@ -1,6 +1,6 @@
 //! Landings on the lander itself, that is, in whole numbers and with its own estimate of where it is
 
-use lander::{Brain, Flight, Outcome, storm};
+use lander::{Brain, Flight, Outcome, Vote, storm};
 use std::fmt;
 
 /// Means over the flights that landed
@@ -24,13 +24,36 @@ pub fn all<T: Send>(count: u32, threads: u32, f: impl Fn(u32) -> T + Sync) -> Ve
     (0..count as usize).filter_map(|i| parts[i % threads as usize].pop()).collect()
 }
 
-/// Flies the landings after `first`. `team`: who flies. Nobody: escapement's own guidance; several: they vote. `rate`: how many of 1000 bits flip
+/// Who flies: nobody is escapement's own guidance, several agree as `vote` says.
+#[derive(Clone, Debug)]
+pub struct Team {
+    pub brains: Vec<Vec<i8>>,
+    pub vote: Vote,
+}
+
+impl Team {
+    pub fn one(weights: &[i8]) -> Team {
+        Team { brains: vec![weights.to_vec()], vote: Vote::Acts }
+    }
+
+    pub fn nobody() -> Team {
+        Team { brains: vec![], vote: Vote::Acts }
+    }
+
+    pub fn flight(&self, seed: u32) -> Flight {
+        let mut flight = Flight::new(seed, self.brains.iter().cloned().map(Brain::new).collect());
+        flight.vote = self.vote;
+        flight
+    }
+}
+
+/// Flies the landings after `first`. `rate`: how many of 1000 bits flip
 /// on the way
-pub fn exam(team: &[Vec<i8>], flights: u32, threads: u32, first: u32, rate: f64) -> Exam {
-    let bits = team.iter().map(|w| 8 * w.len()).sum();
+pub fn exam(team: &Team, flights: u32, threads: u32, first: u32, rate: f64) -> Exam {
     let ends = all(flights, threads, |i| {
-        let mut flight = Flight::new(first + 1 + i, team.iter().cloned().map(Brain::new).collect());
-        let landed = flight.finish(&storm(first + 1 + i, bits, rate)) == Outcome::Landed;
+        let mut flight = team.flight(first + 1 + i);
+        let flips = storm(first + 1 + i, flight.bits(), rate);
+        let landed = flight.finish(&flips) == Outcome::Landed;
         let meter = |x: i64| x as f64 / 4_294_967_296.0;
         let c = &flight.craft;
         landed.then(|| [flight.fuel(), f64::from(c.steps) / 1000.0, -meter(c.vy), meter(c.x).abs()])

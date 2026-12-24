@@ -42,7 +42,7 @@
         </div>
     </form>
     <footer>
-        <p>Pilots learn on simulated landings, by working out how each weight changed the outcome. What flies here is the same whole-number program that runs on a microcontroller. Fuel counts as the speed it could have given.</p>
+        <p>Pilots learn on simulated landings, by working out how each weight changed the outcome. What flies here is the same whole-number program that also flies as a task on a real-time kernel, on an emulated RISC-V processor. Fuel counts as the speed it could have given.</p>
     </footer>
 </aside>
 <section id="brain">
@@ -55,6 +55,14 @@
     <div id="heads" aria-hidden="true"><span>side</span><span>drift</span><span>√height</span><span>fall</span><span>ground</span><span>always</span><span class="act">thrust</span><span class="act">tilt</span></div>
     <canvas id="bits" tabindex="0" role="application" aria-label="All bits of the brain. Click one to flip it, or move with the arrow keys and press Space."></canvas>
     <p id="about"></p>
+    <dl id="law">
+        <div><dt>Wants to fall at</dt><dd id="law-fall"></dd></div>
+        <div><dt>Pushes, for each m/s too fast</dt><dd id="law-push"></dd></div>
+        <div><dt>Leans back, for each metre to the side</dt><dd id="law-side"></dd></div>
+        <div><dt>Leans back, for each m/s of drift</dt><dd id="law-drift"></dd></div>
+        <div><dt>Pushes and leans for no reason</dt><dd><span id="law-more"></span>, <span id="law-lean"></span></dd></div>
+    </dl>
+    <p id="reading">What it does while no neuron is at its limit</p>
     <div class="row">
         <button id="shoot" type="button">Flip one at random</button>
         <button id="heal" type="button" disabled>Heal</button>

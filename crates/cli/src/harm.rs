@@ -1,7 +1,7 @@
 //! What flipped bits do to a pilot
 
 use crate::Options;
-use crate::exam::{all, exam};
+use crate::exam::{Team, all, exam};
 use lander::{Brain, Flight, Outcome};
 
 /// Flips each bit before the flight, one after the other, and prints how many of the landings fail.
@@ -23,14 +23,23 @@ pub fn bits(weights: &[i8], o: &Options) -> Result<(), String> {
 }
 
 /// Bits flip during the flight, at random moments. The longer the weights, the more of them are hit.
-pub fn harm(teams: &[(&str, Vec<Vec<i8>>)], o: &Options) -> Result<(), String> {
-    println!("Bits flip at random moments of the first 40 s. How many of {} landings succeed, for so many flips in 1000 bits:", o.flights);
+pub fn harm(who: &[(&str, Vec<Team>)], o: &Options) {
     let rates = [0.0, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0];
-    println!("{:>8}{}", "bits", rates.iter().map(|r| format!("{r:8}")).collect::<String>());
-    for (name, team) in teams {
-        let bits: usize = team.iter().map(|w| 8 * w.len()).sum();
-        let landed = rates.map(|rate| 100.0 * exam(team, o.flights, o.threads, 0, rate).landed);
-        println!("{bits:8}{}   {name}", landed.iter().map(|l| format!("{l:7.1}%")).collect::<String>());
+    println!("Bits flip at random moments of the first 40 s, so many of 1000. Percent of {} landings that succeed; if there are several", o.flights);
+    println!("pilots, the mean and its standard error:");
+    println!("{:>6}{}", "bits", rates.iter().map(|r| format!("{r:>12}")).collect::<String>());
+    for (name, teams) in who {
+        let Some(first) = teams.first() else { continue };
+        let line = rates.map(|rate| {
+            let landed: Vec<f64> = teams.iter().map(|t| 100.0 * exam(t, o.flights, o.threads, 0, rate).landed).collect();
+            let n = landed.len() as f64;
+            let mean = landed.iter().sum::<f64>() / n;
+            if landed.len() < 2 {
+                return format!("{mean:.1}");
+            }
+            let spread = landed.iter().map(|l| (l - mean).powi(2)).sum::<f64>() / (n - 1.0);
+            format!("{mean:.1} ±{:.1}", (spread / n).sqrt())
+        });
+        println!("{:6}{}   {name}", first.flight(1).bits(), line.iter().map(|l| format!("{l:>12}")).collect::<String>());
     }
-    Ok(())
 }

@@ -2,7 +2,7 @@ import { fit } from './canvas.ts';
 import { flipped, neuronsOf, place, weightAt, type Weights } from './pilot.ts';
 
 const GAP = 8;
-const SENSES = ['how far to the side it is', 'how fast it drifts sideways', 'the root of its height', 'how fast it falls', 'how near the ground is', 'nothing at all'];
+const SENSES = ['how far to the side it is', 'how fast it drifts sideways', 'the root of its height', 'how fast it falls', 'how near the ground is'];
 const ACTS = ['the thrust', 'the tilt'];
 const NONE = [42, 35, 32];
 const ALL = [255, 122, 61];
@@ -106,7 +106,9 @@ export class Bits {
         const { row, column } = place(weight, neurons);
         const [now, then] = [weights[weight]!, flipped(weights[weight]!, bit)];
         const what =
-            column < 6
+            column === 5
+                ? `What neuron ${row + 1} gets without any input`
+                : column < 6
                 ? `How much neuron ${row + 1} listens to ${SENSES[column]}`
                 : row < neurons
                   ? `How much neuron ${row + 1} changes ${ACTS[column - 6]}`

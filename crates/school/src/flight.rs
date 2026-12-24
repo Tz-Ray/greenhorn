@@ -1,6 +1,6 @@
 //! A flight from the beginning to the ground, how bad its end was, and what each weight had to do with it
 
-use crate::craft::{GRAVITY, PUSH, STEP, State, World, Y, begin, landed};
+use crate::craft::{GRAVITY, PUSH, Path, STEP, State, World, Y, begin, landed};
 use crate::pilot::{Pilot, Thought};
 use crate::random::Random;
 
@@ -48,6 +48,7 @@ pub struct Moment {
     pub state: State,
     thought: Thought,
     acts: (f64, f64),
+    path: Path,
     pub gust: f64,
     /// How wrong the pilot's idea of place and speed was, for comparing with another program
     pub wrong: [f64; 4],
@@ -78,7 +79,7 @@ impl Recorder {
                 *w = 0.9 * *w + 0.436 * random.bell();
             }
             if self.used == self.moments.len() {
-                self.moments.push(Moment { state, thought: Thought::default(), acts: (0.0, 0.0), gust: 0.0, wrong });
+                self.moments.push(Moment { state, thought: Thought::default(), acts: (0.0, 0.0), path: Path::default(), gust: 0.0, wrong });
             }
             let m = &mut self.moments[self.used];
             self.used += 1;
@@ -87,7 +88,7 @@ impl Recorder {
             m.wrong = wrong;
             m.acts = pilot.act(&seen, &mut m.thought);
             m.gust = random.bell();
-            let after = self.world.step(&state, m.acts.0, m.acts.1, m.gust);
+            let after = self.world.step(&state, m.acts.0, m.acts.1, m.gust, &mut m.path);
             if after[Y] <= 0.0 {
                 let part = state[Y] / (state[Y] - after[Y]);
                 end.state = std::array::from_fn(|i| state[i] + part * (after[i] - state[i]));
@@ -113,7 +114,7 @@ impl Recorder {
             let mut before = [0.0; 8];
             if last {
                 // The end lies between two steps, where the height was 0.
-                let after = self.world.step(&m.state, m.acts.0, m.acts.1, m.gust);
+                let after = self.world.step(&m.state, m.acts.0, m.acts.1, m.gust, &mut Path::default());
                 let fall = m.state[Y] - after[Y];
                 let part = m.state[Y] / fall;
                 let mut by_part = by_fuel * STEP * after[PUSH];
@@ -129,7 +130,7 @@ impl Recorder {
             } else {
                 by[PUSH] += by_fuel * STEP;
             }
-            let (by_state, by_thrust, by_tilt) = self.world.back(&m.state, m.acts.0, m.acts.1, m.gust, &by);
+            let (by_state, by_thrust, by_tilt) = self.world.back(&m.path, m.acts.0, m.acts.1, &by);
             let by_seen = pilot.back(&m.thought, by_thrust, by_tilt, slopes);
             by = std::array::from_fn(|i| by_state[i] + before[i] + if i < 4 { by_seen[i] } else { 0.0 });
         }

@@ -13,12 +13,23 @@ use control::{Command, State, estimate, guide, steer};
 use craft::{Actuators, Sensors};
 use fixed::{Fix, random_bits};
 
+/// How several brains agree
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Vote {
+    /// All of them decide, and for each act the one in the middle gets its way.
+    Acts,
+    /// They are copies. Before each decision, so many upper bits of each weight are taken as most of them have it. Of the lower bits there is only
+    /// the one of the first copy; the others do not exist.
+    Bits(u8),
+}
+
 /// A craft with its computer
 #[derive(Clone, Debug)]
 pub struct Flight {
     pub craft: Craft,
-    /// Who decides. Nobody: escapement's own guidance. Several: for each act, what the one in the middle wants.
+    /// Who decides. Nobody: escapement's own guidance. Several: see `vote`
     pub team: Vec<Brain>,
+    pub vote: Vote,
     pub sensors: Sensors,
     pub actuators: Actuators,
     pub state: State,
@@ -32,6 +43,7 @@ impl Flight {
         Flight {
             craft: Craft::new(seed),
             team,
+            vote: Vote::Acts,
             sensors: Sensors::default(),
             actuators: Actuators::default(),
             state: State::default(),
@@ -55,10 +67,11 @@ impl Flight {
             estimate(&mut self.state, &self.sensors, steps * 1000);
         }
         if steps.is_multiple_of(40) && self.state.place_count != 0 {
-            match &self.team[..] {
-                [] => guide(&mut self.command, &self.state),
-                [brain] => brain.decide(&mut self.command, &self.state),
-                team => {
+            match (&self.team[..], self.vote) {
+                ([], _) => guide(&mut self.command, &self.state),
+                ([brain], _) => brain.decide(&mut self.command, &self.state),
+                (team, Vote::Bits(top)) => Brain::majority(team, top).decide(&mut self.command, &self.state),
+                (team, Vote::Acts) => {
                     let mut wishes = vec![Command::default(); team.len()];
                     team.iter().zip(&mut wishes).for_each(|(brain, wish)| brain.decide(wish, &self.state));
                     wishes.sort_unstable_by_key(|w| w.thrust);
@@ -70,13 +83,27 @@ impl Flight {
         }
     }
 
-    /// Flips a bit of a brain. The bits of the second one follow those of the first.
+    /// How many bits the team has in memory
+    pub fn bits(&self) -> usize {
+        match (&self.team[..], self.vote) {
+            ([first, copies @ ..], Vote::Bits(top)) => first.bits() + copies.len() * first.weights.len() * usize::from(top),
+            (team, _) => team.iter().map(Brain::bits).sum(),
+        }
+    }
+
+    /// Flips a bit of the team. Those of the second brain follow those of the first.
     pub fn flip(&mut self, mut bit: usize) {
-        for brain in &mut self.team {
-            if bit < brain.bits() {
-                return brain.flip(bit);
+        for i in 0..self.team.len() {
+            let brain = &mut self.team[i];
+            let top = match self.vote {
+                Vote::Bits(top) if i > 0 => usize::from(top),
+                _ => 8,
+            };
+            let size = brain.weights.len() * top;
+            if bit < size {
+                return brain.flip(8 * (bit / top) + 7 - bit % top);
             }
-            bit -= brain.bits();
+            bit -= size;
         }
     }
 
@@ -98,6 +125,18 @@ impl Flight {
     }
 }
 
+/// The least fuel with which this craft can come down at no more than 3 m/s, if it had no drift and no wind and an engine without delay: with the
+/// least thrust for as long as possible, and then with all of it
+pub fn least_fuel(craft: &Craft) -> f64 {
+    let far = |x: i64| x as f64 / 4_294_967_296.0;
+    let (gravity, least, most, end) = (real(craft::GRAVITY), real(craft::THRUST_LEAST), real(craft::THRUST_MOST), 3.0_f64);
+    let (height, begin) = (far(craft.y), -far(craft.vy));
+    let (faster, slower) = (gravity - least, most - gravity);
+    let coast = (2.0 * slower * height + end * end - begin * begin) / (2.0 * (faster + slower));
+    let speed = (begin * begin + 2.0 * faster * coast).sqrt();
+    least * (speed - begin) / faster + most * (speed - end) / slower
+}
+
 /// From whole numbers with 16 bits after the point
 pub fn real(x: Fix) -> f64 {
     f64::from(x) / 65536.0
@@ -116,4 +155,19 @@ pub fn storm(seed: u32, bits: usize, rate: f64) -> Vec<(u32, usize)> {
     }
     flips.sort_unstable();
     flips
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nobody_needs_less_than_the_least() {
+        for seed in 1..200 {
+            let mut flight = Flight::new(seed, vec![]);
+            let least = least_fuel(&flight.craft);
+            assert_eq!(flight.finish(&[]), Outcome::Landed);
+            assert!(least > 100.0 && least < flight.fuel(), "{least} {}", flight.fuel());
+        }
+    }
 }

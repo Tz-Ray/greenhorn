@@ -1,7 +1,7 @@
 [project]
-name = "greenhorn"
+name = "greenhorn-check"
 version = "0.1.0"
-description = "Teaches a small neural network to land on Mars"
+description = "Checks the gradients of greenhorn with PyTorch"
 requires-python = ">=3.12"
 dependencies = ["numpy>=2.0", "torch>=2.6"]
 

@@ -27,6 +27,41 @@ export function weightAt(row: number, column: number, neurons: number): number {
 
 export const flipped = (value: number, bit: number): number => ((value ^ (1 << bit)) << 24) >> 24;
 
+/** What a pilot does while none of its neurons is at its limit: then it is a weighted sum of what it senses. */
+export interface Law {
+    /** It wants to fall at so many times the root of the height, in m/s. */
+    fall: number;
+    /** How much more it pushes for each m/s too fast, in m/s² */
+    push: number;
+    /** Degrees it leans back for each metre to the side, and for each m/s of drift */
+    side: number;
+    drift: number;
+    /** What it adds always, without any reason: thrust in m/s², and degrees to the right */
+    more: number;
+    lean: number;
+}
+
+export function law(weights: Weights): Law {
+    const n = neuronsOf(weights);
+    /** How much of a sense gets to an act, over all neurons. Acts: 0 thrust, 1 tilt */
+    const path = (sense: number, act: number): number => {
+        let sum = 0;
+        for (let i = 0; i < n; i++) sum += weights[6 * i + sense]! * weights[6 * n + act * (n + 1) + i]!;
+        return sum / 1024;
+    };
+    const always = (act: number): number => path(5, act) + weights[6 * n + act * (n + 1) + n]! / 32;
+    const degrees = 180 / Math.PI;
+    const push = (-4 * path(3, 0)) / 16;
+    return {
+        fall: (-4 * path(2, 0)) / 8 / push,
+        push,
+        side: ((-0.5 * path(0, 1)) / 32) * degrees,
+        drift: ((-0.5 * path(1, 1)) / 8) * degrees,
+        more: 4 * always(0),
+        lean: 0.5 * always(1) * degrees,
+    };
+}
+
 /** The bits in which two pilots differ */
 export function difference(a: Weights, b: Weights): number[] {
     const bits = [];

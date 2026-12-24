@@ -24,6 +24,10 @@ fn lags() -> (f64, f64) {
     (1.0 - (-DT / 0.064_f64).exp(), (-STEP / 2.048_f64).exp())
 }
 
+/// All that a step goes through, for going back: the state before each part, and the sine and the cosine of the tilt after it
+#[derive(Clone, Default)]
+pub struct Path([(State, f64, f64); PARTS]);
+
 /// What stays the same during a flight
 #[derive(Clone, Copy)]
 pub struct World {
@@ -49,42 +53,37 @@ pub fn begin(height: f64, random: &mut Random) -> State {
 
 impl World {
     /// `thrust` and `tilt` are what the pilot asks for, and `gust` is a random number. The attitude control is that of escapement.
-    pub fn step(&self, s: &State, thrust: f64, tilt: f64, gust: f64) -> State {
+    pub fn step(&self, s: &State, thrust: f64, tilt: f64, gust: f64, path: &mut Path) -> State {
         let mut s = *s;
         s[7] = self.keep * s[7] + self.gust * gust;
-        for _ in 0..PARTS {
-            s = self.part(&s, thrust, tilt);
+        for part in &mut path.0 {
+            s = self.part(&s, thrust, tilt, part);
         }
         s
     }
 
-    fn part(&self, s: &State, thrust: f64, tilt: f64) -> State {
+    fn part(&self, s: &State, thrust: f64, tilt: f64, path: &mut (State, f64, f64)) -> State {
         let [x, y, vx, vy, angle, rate, push, wind] = *s;
         let push = push + self.lag * (thrust - push);
         let turn = (6.0 * (tilt - angle) - 4.0 * rate).clamp(-TURN, TURN);
         let rate = rate + DT * (turn + wind / 8.0);
         let angle = angle + DT * rate;
         let (sin, cos) = angle.sin_cos();
+        *path = (*s, sin, cos);
         let vx = vx + DT * (push * sin + wind);
         let vy = vy + DT * (push * cos - GRAVITY);
         [x + DT * vx, y + DT * vy, vx, vy, angle, rate, push, wind]
     }
 
     /// `after`: how much something changes if the state after the step changes. Returns the same for the state before, for the thrust and the tilt.
-    pub fn back(&self, s: &State, thrust: f64, tilt: f64, gust: f64, after: &State) -> (State, f64, f64) {
-        let mut states = [*s; PARTS + 1];
-        states[0][7] = self.keep * s[7] + self.gust * gust;
-        for i in 0..PARTS {
-            states[i + 1] = self.part(&states[i], thrust, tilt);
-        }
+    pub fn back(&self, path: &Path, thrust: f64, tilt: f64, after: &State) -> (State, f64, f64) {
         let (mut b, mut by_thrust, mut by_tilt) = (*after, 0.0, 0.0);
-        for i in (0..PARTS).rev() {
-            let (before, next) = (&states[i], &states[i + 1]);
-            let (sin, cos) = next[4].sin_cos();
+        for (before, sin, cos) in path.0.iter().rev() {
+            let push = before[6] + self.lag * (thrust - before[6]);
             b[3] += DT * b[1];
             b[2] += DT * b[0];
             b[6] += DT * (sin * b[2] + cos * b[3]);
-            b[4] += DT * next[6] * (cos * b[2] - sin * b[3]);
+            b[4] += DT * push * (cos * b[2] - sin * b[3]);
             b[7] += DT * b[2];
             b[5] += DT * b[4];
             b[7] += DT / 8.0 * b[5];
@@ -119,9 +118,12 @@ mod tests {
             (s[5], s[6], s[7]) = (random.even(-0.2, 0.2), random.even(1.0, 9.0), random.even(-0.5, 0.5));
             let (thrust, tilt, gust) = (random.even(1.0, 9.0), random.even(-0.1, 0.1), random.bell());
             let weights: State = std::array::from_fn(|_| random.bell());
-            let value =
-                |s: &State, thrust: f64, tilt: f64| -> f64 { world.step(s, thrust, tilt, gust).iter().zip(&weights).map(|(a, w)| a * w).sum() };
-            let (by_state, by_thrust, by_tilt) = world.back(&s, thrust, tilt, gust, &weights);
+            let value = |s: &State, thrust: f64, tilt: f64| -> f64 {
+                world.step(s, thrust, tilt, gust, &mut Path::default()).iter().zip(&weights).map(|(a, w)| a * w).sum()
+            };
+            let mut path = Path::default();
+            world.step(&s, thrust, tilt, gust, &mut path);
+            let (by_state, by_thrust, by_tilt) = world.back(&path, thrust, tilt, &weights);
             let h = 1e-6;
             for i in 0..8 {
                 let moved = |by: f64| {
