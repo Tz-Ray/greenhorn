@@ -33,8 +33,8 @@ brake, too. It was given the root of the height as a hint, but not what to do wi
 
 ## How much of it has to be right?
 
-While it flies, bits in the weights flip at random and stay flipped. In percent, how many of 300 landings succeed, as the mean over eight pilots with 8
-neurons (standard errors are 2.7 at most):
+While it flies, bits in the weights flip at random and stay flipped. In percent, how many of 300 landings succeed, as the mean over eight pilots
+(standard errors are 2.7 at most). They have 8 neurons, except in the last two rows:
 
 | Flips per 1000 bits | Memory | 1 | 5 | 10 | 20 | 50 | 100 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -45,6 +45,8 @@ neurons (standard errors are 2.7 at most):
 | Three copies of the upper three bits only | 116 bytes | 98 | 90 | 83 | 69 | 36 | 7 |
 | Hardened, three copies of the upper three bits | 116 bytes | 100 | 99 | 97 | 91 | 66 | 23 |
 | Hardened, three copies that vote on each bit | 198 bytes | 100 | 100 | 98 | 96 | 77 | 31 |
+| 2 neurons, as they are | 18 bytes | 96 | 78 | 63 | 40 | 14 | 2 |
+| 2 neurons, three copies that vote on each bit | 54 bytes | 100 | 99 | 98 | 95 | 75 | 26 |
 
 - **Hardened** means that 1 % of its bits were flipped in half of its practice flights. It costs no memory and helps at every rate. It costs fuel:
   227 m/s instead of 178.
@@ -52,6 +54,9 @@ neurons (standard errors are 2.7 at most):
 - **Let the bits vote, not the pilots.** Three copies that vote on what to do are three brains that are all slightly wrong. Voting on each bit repairs them.
 - **The upper bits are what matters.** A hardened pilot with copies of three bits in eight does about as well as a plain one with everything three times,
   in 116 bytes instead of 198.
+
+- **The smallest brain is also a sturdy one.** At the same rate, fewer bits means fewer flips. Without any hardening, 2 neurons take about as much as 8
+  hardened ones, and three copies of them do nearly as well as the best row above them, in 54 bytes instead of 198. The price is fuel: 265 m/s.
 
 None of these ways is new. What is new to me is that they add up, in a controller small enough to look at every bit.
 
