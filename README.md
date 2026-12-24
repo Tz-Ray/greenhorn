@@ -1,5 +1,7 @@
 # greenhorn
 
+**[Watch one learn to land, in the browser](https://tz-ray.github.io/greenhorn/)**
+
 A neural network of 18 bytes that lands on Mars. Then radiation flips its bits, and the question is how much of a brain has to be right.
 
 It learns from nothing in simulated landings, flies in whole numbers only, and is so small that its page shows every single bit. You can teach
