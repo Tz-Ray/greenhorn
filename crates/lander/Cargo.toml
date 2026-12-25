@@ -3,6 +3,7 @@ name = "lander"
 description = "The lander of escapement in whole numbers, flown by a neural network of 8-bit weights"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
