@@ -32,7 +32,7 @@ int main(int argc, char **argv)
                     guide(&command, &state);
             }
         }
-        printf("%u %d %u %lld %lld %lld %lld\n", seed, craft.outcome, craft.steps, (long long)craft.x, (long long)craft.vx, (long long)craft.vy, (long long)craft.tilt);
+        printf("%u %d %u %lld %lld %lld %lld %lld\n", seed, craft.outcome, craft.steps, (long long)craft.x, (long long)craft.y, (long long)craft.vx, (long long)craft.vy, (long long)craft.tilt);
     }
     return 0;
 }

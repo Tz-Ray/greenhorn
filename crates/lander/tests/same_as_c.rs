@@ -15,7 +15,7 @@ fn compare(program: &Path, brain: Option<Vec<i8>>) {
         let mut flight = Flight::new(seed, brain.clone().map(Brain::new).into_iter().collect());
         let outcome = flight.finish(&[]);
         let c = &flight.craft;
-        assert_eq!(line, format!("{seed} {} {} {} {} {} {}", outcome as i32, c.steps, c.x, c.vx, c.vy, c.tilt));
+        assert_eq!(line, format!("{seed} {} {} {} {} {} {} {}", outcome as i32, c.steps, c.x, c.y, c.vx, c.vy, c.tilt));
     }
 }
 
@@ -33,4 +33,15 @@ fn rust_and_c_fly_the_same_landings() {
         let weights = (0..66).map(|_| (lander::fixed::random_bits(&mut x) >> 24) as i8).collect();
         compare(&program, Some(weights));
     }
+    // Two that miss by a little, and one that aims 20 m to the side: what is still a landing has to be the same, too.
+    let pilot = std::fs::read_to_string(c.join("../pilots/8.txt")).expect("a pilot");
+    let words = pilot.lines().filter(|l| !l.starts_with('#')).flat_map(str::split_whitespace);
+    let good: Vec<i8> = words.map(|w| w.parse().expect("a weight")).collect();
+    for bit in [494, 507] {
+        compare(&program, Some(Brain::new(good.clone()).flipped(bit).weights));
+    }
+    let mut aside = vec![0; 66];
+    aside[..12].copy_from_slice(&[0, 0, -49, -61, 0, 4, -34, -52, 0, 0, 0, 21]);
+    (aside[48], aside[58]) = (64, 64);
+    compare(&program, Some(aside));
 }
