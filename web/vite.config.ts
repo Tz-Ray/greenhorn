@@ -47,7 +47,7 @@ function single(): Plugin {
 }
 
 export default defineConfig({
-    worker: { format: 'es' },
+    worker: { format: 'iife' }, // a module cannot start from a page that was opened as a file
     base: './',
     build: { target: 'es2023', modulePreload: false, assetsInlineLimit: 1e6 },
     plugins: [data(), single()],

@@ -73,3 +73,9 @@ test('the bit that flips in flight is the one that the page shows', () => {
         assert.deepEqual(flying, engine.ask(Ask.fly, [20_000]), `bit ${bit}`);
     }
 });
+
+test('the page also works as a file: browsers start no module worker there', () => {
+    const page = readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8');
+    assert.match(page, /new Worker\(/);
+    assert.doesNotMatch(page, /new Worker\([^)]*\{\s*type:\s*[`'"]module/);
+});
