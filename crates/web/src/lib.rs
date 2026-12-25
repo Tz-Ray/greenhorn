@@ -100,7 +100,8 @@ impl Desk {
     pub fn fly(&mut self, ask: &[f64]) -> Vec<f64> {
         let Some(flight) = &mut self.flight else { return vec![] };
         for bit in &ask[1..] {
-            flight.flip(*bit as usize);
+            // The page counts the bits of a weight from the lowest, and `flip` from the highest.
+            flight.flip(*bit as usize ^ 7);
         }
         for _ in 0..ask[0] as usize {
             flight.step();

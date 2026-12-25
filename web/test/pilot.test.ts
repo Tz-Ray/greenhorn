@@ -60,3 +60,16 @@ test('the pilots land, also when a bit flips and is put right before it is used'
         assert.ok(Math.abs(state[9]! - fuel!) < 1e-9);
     }
 });
+
+test('the bit that flips in flight is the one that the page shows', () => {
+    const weights = read(readFileSync(new URL('pilots/8.txt', ROOT), 'utf8'));
+    // The highest, the lowest and one in between, and the lowest of the last weight
+    for (const bit of [7, 0, 8 * 12 + 2, 8 * 65]) {
+        const hurt = weights.slice();
+        hurt[bit >> 3] = flipped(hurt[bit >> 3]!, bit & 7);
+        engine.ask(Ask.launch, [5, 1, ...weights]);
+        const flying = engine.ask(Ask.fly, [20_000, bit]);
+        engine.ask(Ask.launch, [5, 1, ...hurt]);
+        assert.deepEqual(flying, engine.ask(Ask.fly, [20_000]), `bit ${bit}`);
+    }
+});
