@@ -1,5 +1,5 @@
 import { fit } from './canvas.ts';
-import { flipped, neuronsOf, place, weightAt, type Weights } from './pilot.ts';
+import { difference, flipped, neuronsOf, place, weightAt, type Weights } from './pilot.ts';
 
 const GAP = 8;
 const SENSES = ['how far to the side it is', 'how fast it drifts sideways', 'the root of its height', 'how fast it falls', 'how near the ground is'];
@@ -7,12 +7,27 @@ const ACTS = ['the thrust', 'the tilt'];
 const NONE = [42, 35, 32];
 const ALL = [255, 122, 61];
 
+export interface Weak {
+    /** How many of `of` landings fail with each bit flipped; -1 where that is not known */
+    failed: Int16Array;
+    of: number;
+}
+
+/** The map of weak spots in words. `hurt`: other bits were flipped before. */
+export function summary({ failed, of }: Weak, hurt: boolean): string {
+    const number = (n: number): string => n.toLocaleString('en');
+    const known = failed.filter((f) => f >= 0);
+    const [harmless, tried] = [known.filter((f) => f === 0).length, known.length < failed.length ? ' tried so far' : ''];
+    return `The brighter a bit, the more landings fail if ${hurt ? 'it flips too' : 'only it flips'}. ${number(harmless)} of ${number(known.length)}${tried} leave all ${of} landings safe.`;
+}
+
 /** All bits of a brain as a table one can click on */
 export class Bits {
     private weights: Weights = new Int8Array(0);
     private healthy: Weights = new Int8Array(0);
-    /** How many of `of` landings fail with each bit flipped; -1 where that is not known */
-    private weak: { failed: Int16Array; of: number } | undefined;
+    private weak: Weak | undefined;
+    /** Whether a click flips a bit */
+    private open = true;
     private at = -1;
     private readonly canvas: HTMLCanvasElement;
     private readonly about: HTMLElement;
@@ -40,10 +55,12 @@ export class Bits {
         new ResizeObserver(() => this.draw()).observe(canvas);
     }
 
-    show(weights: Weights, healthy: Weights, weak?: { failed: Int16Array; of: number }): void {
+    show(weights: Weights, healthy: Weights, open: boolean, weak?: Weak): void {
         this.weights = weights;
         this.healthy = healthy;
+        this.open = open;
         this.weak = weak;
+        this.canvas.ariaDisabled = String(!open);
         if (this.at >= 8 * weights.length) this.at = -1;
         const rows = neuronsOf(weights) + 1;
         this.canvas.style.height = `${rows * this.row(rows) + 6}px`;
@@ -91,15 +108,18 @@ export class Bits {
         this.say();
     }
 
+    /** Screen readers read this out whenever it changes, but not while the bits are still being tried. */
     private say(): void {
+        const text = this.words();
+        this.about.ariaBusy = String(this.at < 0 && this.weak !== undefined && this.weak.failed.includes(-1));
+        if (this.about.textContent !== text) this.about.textContent = text;
+    }
+
+    private words(): string {
         const { at, weights, weak } = this;
         if (at < 0) {
-            const known = weak ? weak.failed.filter((f) => f >= 0) : [];
-            const harmless = known.filter((f) => f === 0).length;
-            this.about.textContent = weak
-                ? `The brighter a bit, the more landings fail if only it flips. ${harmless.toLocaleString('en')} of ${known.length.toLocaleString('en')}${known.length < weak.failed.length ? ' tried so far' : ''} do no harm in ${weak.of} landings.`
-                : 'One row for each neuron: what it listens to, and what it does. Each square is a bit in memory. Click one to flip it.';
-            return;
+            if (weak) return summary(weak, difference(weights, this.healthy).length > 0);
+            return `One row for each neuron: what it listens to, and what it does. Each square is a bit in memory.${this.open ? ' Click one to flip it.' : ''}`;
         }
         const [weight, bit] = [Math.floor(at / 8), at % 8];
         const neurons = neuronsOf(weights);
@@ -113,8 +133,8 @@ export class Bits {
                 : row < neurons
                   ? `How much neuron ${row + 1} changes ${ACTS[column - 6]}`
                   : `What ${ACTS[column - 6]} is without any neuron`;
-        const harm = weak && weak.failed[at]! >= 0 ? ` That makes ${weak.failed[at]} of ${weak.of} landings fail.` : '';
-        this.about.textContent = `${what}: ${(now / 32).toFixed(2)}. Flipping this bit makes it ${(then / 32).toFixed(2)}.${harm}`;
+        const harm = weak && weak.failed[at]! >= 0 ? ` Then ${weak.failed[at]} of ${weak.of} landings fail.` : '';
+        return `${what}: ${(now / 32).toFixed(2)}. Flipping this bit makes it ${(then / 32).toFixed(2)}.${harm}`;
     }
 
     private draw(): void {

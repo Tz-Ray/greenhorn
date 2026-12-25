@@ -1,6 +1,6 @@
 import engineText from 'virtual:engine';
 import pilotTexts from 'virtual:pilots';
-import { Bits } from './bits.ts';
+import { Bits, type Weak } from './bits.ts';
 import { fit } from './canvas.ts';
 import { Crew } from './crew.ts';
 import { Ask, Engine } from './engine.ts';
@@ -44,13 +44,16 @@ pilots.push({ name: 'Formulas, no brain', weights: new Int8Array(0) });
 let pilot = pilots[0]!;
 /** The brain as it is now, with all flipped bits */
 let weights: Weights = pilot.weights.slice();
-let weak: { failed: Int16Array; of: number } | undefined;
+let weak: Weak | undefined;
 /** Fuel of the formulas */
 let usual = 0;
 
 // ---- The brain
 
-const bits = new Bits(get<HTMLCanvasElement>('bits'), get('about'), (bit) => flip([bit]));
+const bits = new Bits(get<HTMLCanvasElement>('bits'), get('about'), (bit) => {
+    // The next lesson would undo it.
+    if (!teaching) flip([bit]);
+});
 
 /** Flips bits here and in the craft that flies. */
 function flip(which: number[]): void {
@@ -66,8 +69,11 @@ function look(): void {
     for (const id of ['heads', 'bits', 'law', 'reading']) get(id).hidden = !has;
     if (has) readLaw();
     get('size').textContent = has ? `${count(weights.length, 'byte')}, ${count(neuronsOf(weights), 'neuron')}` : 'none';
-    if (has) bits.show(weights, pilot.weights, weak);
-    else get('about').textContent = 'This one follows fixed formulas and never learned anything. There are no weights to hit.';
+    if (has) bits.show(weights, pilot.weights, !teaching, weak);
+    else {
+        get('about').ariaBusy = 'false';
+        get('about').textContent = 'This one follows fixed formulas and never learned anything. There are no weights to hit.';
+    }
     heal.disabled = teaching !== undefined || difference(weights, pilot.weights).length === 0;
     shoot.disabled = weakButton.disabled = rays.disabled = teaching !== undefined || !has;
 }
@@ -140,7 +146,7 @@ let seeking: AbortController | undefined;
 /** Flips every bit in turn and counts the landings that fail. */
 async function seek(): Promise<void> {
     const mine = (seeking = new AbortController());
-    const map = { failed: new Int16Array(8 * weights.length).fill(-1), of: WEAK };
+    const map: Weak = { failed: new Int16Array(8 * weights.length).fill(-1), of: WEAK };
     weak = map;
     weakButton.textContent = 'Back to the bits';
     look();
@@ -224,7 +230,7 @@ function frame(now: number): void {
         if (craft.outcome === 0) fly(passed * speed);
         else if ((ended += passed) > 2.2) launch();
     }
-    scene.flight(craft, trail, ended);
+    scene.flight(craft, trail, ended, paused);
 }
 
 // ---- Teaching
@@ -292,7 +298,7 @@ async function teach(): Promise<void> {
         await new Promise((done) => setTimeout(done, Math.max(0, 70 - (performance.now() - began))));
     }
     if (ready > 0) pilot.weights = latest.reduce((a, b) => (b.score > a.score ? b : a)).weights;
-    pilot.name = `Yours: ${size} neurons, ${count(lessons.length, 'lesson')}${hard ? ', hardened' : ''}`;
+    pilot.name = `Yours${hard ? ', hardened' : ''}: ${size} neurons, ${count(lessons.length, 'lesson')}`;
     pilots.unshift(pilot);
     teaching = undefined;
     list();
@@ -337,6 +343,8 @@ function choose(next: Pilot): void {
     forget();
     get('dials').hidden = get('pace').hidden = false;
     verdict.textContent = 'Counting landings…';
+    get('thrift').textContent = '';
+    get('share').style.transform = 'scaleX(0)';
     look();
     launch();
     fly(0.001);
@@ -349,7 +357,11 @@ get('teach').addEventListener('submit', (e) => {
     if (teaching) teaching.abort();
     else void teach();
 });
-heal.addEventListener('click', () => flip(difference(weights, pilot.weights)));
+heal.addEventListener('click', () => {
+    flip(difference(weights, pilot.weights));
+    // It is switched off now, and cannot keep the focus.
+    shoot.focus();
+});
 shoot.addEventListener('click', () => {
     flip([Math.floor(Math.random() * 8 * weights.length)]);
 });
@@ -374,6 +386,9 @@ get('fast').addEventListener('click', () => {
 new ResizeObserver(() => {
     if (teaching && shown) scene.lesson(shown.ways, shown.height);
 }).observe(stage);
+new ResizeObserver(() => {
+    if (lessons.length > 0) curve();
+}).observe(get('curve'));
 
 for (const n of [2, 3, 4, 8, 16, 24]) neurons.append(new Option(`${n} (${8 * n + 2} bytes)`, String(n), n === 8, n === 8));
 const smallest = pilots[0]!.weights.length;

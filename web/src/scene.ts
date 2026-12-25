@@ -2,7 +2,6 @@ import { fit } from './canvas.ts';
 
 export const GOOD = '#35b8a6';
 export const BAD = '#f0703a';
-const SOFT = '#a99c8f';
 
 /** The craft as `fly` in crates/web tells it */
 export interface Craft {
@@ -88,7 +87,7 @@ export class Scene {
             const [, py] = at(0, y);
             ink.fillStyle = 'rgb(240 231 220 / 22%)';
             ink.fillRect(width - 92, Math.round(py), 36, 1);
-            ink.fillStyle = SOFT;
+            ink.fillStyle = '#f0e7dc';
             ink.fillText(`${y} m`, width - 12, py);
         }
         // Where to land
@@ -136,8 +135,8 @@ export class Scene {
         }
     }
 
-    /** The craft in flight. `since`: seconds since it came to its end */
-    flight(craft: Craft, trail: number[], since: number): void {
+    /** The craft in flight. `since`: seconds since it came to its end. `still`: nothing moves by itself */
+    flight(craft: Craft, trail: number[], since: number, still: boolean): void {
         const [aim, x] = [Math.max(46, craft.y * 1.3 + 16), craft.x];
         this.tall = smooth(this.tall, aim, 0.12);
         const { clientWidth: width, clientHeight: height } = this.canvas;
@@ -159,7 +158,7 @@ export class Scene {
         else {
             ink.rotate(craft.tilt);
             if (craft.outcome === 0) {
-                const flame = size * (0.35 + craft.thrust * 0.3) * (0.92 + 0.16 * Math.random());
+                const flame = size * (0.35 + craft.thrust * 0.3) * (still ? 1 : 0.92 + 0.16 * Math.random());
                 const glow = ink.createLinearGradient(0, size * 0.4, 0, size * 0.4 + flame);
                 glow.addColorStop(0, '#fff3d6');
                 glow.addColorStop(0.35, '#ffc83d');

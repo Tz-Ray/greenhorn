@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { summary } from '../src/bits.ts';
 import { Ask, Engine } from '../src/engine.ts';
 import { difference, flipped, law, neuronsOf, place, read, weightAt } from '../src/pilot.ts';
 
@@ -42,6 +43,12 @@ test('a pilot can be read', () => {
     assert.ok(Math.abs(read.lean - 180 / Math.PI) < 1e-12);
     assert.ok(Math.abs(read.side - ((0.5 / 32) * 180) / Math.PI) < 1e-12);
     assert.ok(Math.abs(read.drift - ((0.5 / 8) * 180) / Math.PI) < 1e-12);
+});
+
+test('the map of weak spots does not blame a bit for what others have done', () => {
+    const failed = Int16Array.of(0, 20, 0, -1);
+    assert.match(summary({ failed, of: 20 }, false), /if only it flips\. 2 of 3 tried so far leave all 20 landings safe\.$/);
+    assert.match(summary({ failed: failed.subarray(0, 3), of: 20 }, true), /if it flips too\. 2 of 3 leave all 20 landings safe\.$/);
 });
 
 test('the pilots land, also when a bit flips and is put right before it is used', () => {
