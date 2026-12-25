@@ -66,6 +66,19 @@ pub fn exam(team: &Team, flights: u32, threads: u32, first: u32, rate: f64) -> E
 impl fmt::Display for Exam {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         let Exam { landed, fuel, time, speed, away } = self;
+        if *landed == 0.0 {
+            return write!(f, "0.00 % land");
+        }
         write!(f, "{:.2} % land, with {fuel:.0} m/s of fuel, after {time:.0} s, at {speed:.2} m/s, {away:.1} m away", 100.0 * landed)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nobody_lands_without_a_brain_that_knows_something() {
+        assert_eq!(exam(&Team::one(&[0; 66]), 10, 2, 0, 0.0).to_string(), "0.00 % land");
     }
 }

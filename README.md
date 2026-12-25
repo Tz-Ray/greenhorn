@@ -29,26 +29,27 @@ reacts at once, the least that is possible is 146 m/s on average.
 The pilots in `pilots/` were picked from these courses, so their scores there are flattering. On 20,000 other landings, the one with 2 neurons
 landed every time, the one with 8 neurons 99.99 %, the hardened one with 8 neurons 99.95 %, and the one with 24 neurons 100.00 %.
 
-**What has it learned?** With two neurons one can read it. In 89 of 100 decisions no neuron is at its limit, and then the whole network is one line
-for thrust and one for tilt: fall at 1.6 times the root of the height, and drift home within about 6 seconds. That is how the formulas of an engineer
-brake, too. It was given the root of the height as a hint, but not what to do with it.
+**What has it learned?** With two neurons one can read it. In 88 of 100 decisions no neuron is at its limit, and then the whole network is one line
+for thrust and one for tilt: fall at 1.6 times the root of the height and, within 64 m, drift so fast that home is always about 6 seconds away. That is
+how the formulas of an engineer brake, too. It was given the root of the height as a hint, but not what to do with it.
 
 ## How much of it has to be right?
 
-While it flies, bits in the weights flip at random and stay flipped. In percent, how many of 300 landings succeed, as the mean over eight pilots
-(standard errors are 2.7 at most). They have 8 neurons, except in the last two rows:
+During the first 40 seconds, bits in the weights flip at random and stay flipped. In percent, how many landings succeed, as the mean over eight pilots
+with 300 landings each (standard errors are 2.7 at most). They have 8 neurons, except in the last two rows. Plain pilots
+with 8 neurons have mostly landed after 32 seconds, so about a fifth of their flips comes too late to matter:
 
 | Flips per 1000 bits | Memory | 1 | 5 | 10 | 20 | 50 | 100 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| As it is | 66 bytes | 90 | 59 | 40 | 15 | 2 | 0 |
-| Hardened | 66 bytes | 96 | 83 | 67 | 41 | 10 | 0 |
-| Three copies that vote on each decision | 198 bytes | 99 | 84 | 60 | 30 | 2 | 0 |
-| Three copies that vote on each bit | 198 bytes | 100 | 99 | 98 | 94 | 60 | 15 |
-| Three copies of the upper three bits only | 116 bytes | 98 | 90 | 83 | 69 | 36 | 7 |
-| Hardened, three copies of the upper three bits | 116 bytes | 100 | 99 | 97 | 91 | 66 | 23 |
-| Hardened, three copies that vote on each bit | 198 bytes | 100 | 100 | 98 | 96 | 77 | 31 |
-| 2 neurons, as they are | 18 bytes | 96 | 78 | 63 | 40 | 14 | 2 |
-| 2 neurons, three copies that vote on each bit | 54 bytes | 100 | 99 | 98 | 95 | 75 | 26 |
+| As it is | 66 bytes | 91 | 64 | 41 | 16 | 2 | 0 |
+| Hardened | 66 bytes | 96 | 84 | 67 | 45 | 10 | 1 |
+| Three copies that vote on each decision | 198 bytes | 99 | 86 | 62 | 29 | 3 | 0 |
+| Three copies that vote on each bit | 198 bytes | 100 | 100 | 98 | 92 | 61 | 14 |
+| Three copies of the upper three bits only | 116 bytes | 98 | 91 | 81 | 67 | 32 | 7 |
+| Hardened, three copies of the upper three bits | 116 bytes | 100 | 99 | 96 | 91 | 64 | 23 |
+| Hardened, three copies that vote on each bit | 198 bytes | 100 | 100 | 99 | 96 | 77 | 30 |
+| 2 neurons, as they are | 18 bytes | 96 | 79 | 63 | 40 | 11 | 2 |
+| 2 neurons, three copies that vote on each bit | 54 bytes | 100 | 100 | 99 | 95 | 70 | 28 |
 
 - **Hardened** means that 1 % of its bits were flipped in half of its practice flights. It costs no memory and helps at every rate. It costs fuel:
   227 m/s instead of 178.
@@ -67,10 +68,10 @@ never matters and the highest almost always does. With 8 neurons it is 306 of 52
 
 ## Try it
 
-You need Rust, and Node for the page.
+You need Rust 1.88 or newer, and Node 24 or newer for the page.
 
 ```sh
-cargo run --release -- train 8 --flips 0.01 --out my-pilots    # teach a hardened pilot; many minutes
+cargo run --release -- train 8 --flips 0.01 --out my-pilots    # teach a hardened pilot; about a minute
 cargo run --release -- exam pilots/2.txt                       # let one fly 2,000 landings
 cargo run --release -- bits pilots/2.txt                       # which bits matter?
 cargo run --release -- harm pilots/8.txt 3x:pilots/8.txt       # more and more flips

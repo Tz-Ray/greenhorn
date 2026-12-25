@@ -77,7 +77,7 @@ pub fn print(name: &str, team: &Team, o: &Options) {
         println!("  {act:14}{}", l.iter().map(|v| format!("{v:10.4}")).collect::<String>());
     }
     let [[_, _, root, fall, ..], [side, drift, ..]] = all_of_it;
-    println!("  It wants to fall at {:.2} √height, and to have drifted home in {:.1} s.", root / fall, drift / side);
+    println!("  It wants to fall at {:.2} √height, and, within 64 m, to drift so fast that home is always {:.1} s away.", root / fall, drift / side);
     println!(
         "  No neuron is at its limit in {:.0} % of all decisions, and in {:.0} % of those below 100 m.",
         100.0 * free(&brain, o, f64::MAX),

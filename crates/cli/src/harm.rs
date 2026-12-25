@@ -22,16 +22,21 @@ pub fn bits(weights: &[i8], o: &Options) -> Result<(), String> {
     Ok(())
 }
 
+/// Percent of the landings that succeed, for each pilot. All fly others, or the standard error would leave out how much the landings differ.
+fn landed(teams: &[Team], o: &Options, rate: f64) -> Vec<f64> {
+    (0..).zip(teams).map(|(i, t)| 100.0 * exam(t, o.flights, o.threads, i * o.flights, rate).landed).collect()
+}
+
 /// Bits flip during the flight, at random moments. The longer the weights, the more of them are hit.
 pub fn harm(who: &[(&str, Vec<Team>)], o: &Options) {
     let rates = [0.0, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0];
-    println!("Bits flip at random moments of the first 40 s, so many of 1000. Percent of {} landings that succeed; if there are several", o.flights);
-    println!("pilots, the mean and its standard error:");
+    println!("Bits flip at random moments of the first 40 s, so many of 1000. Percent of {} landings that succeed. If there are several", o.flights);
+    println!("pilots, each flies landings of its own, and this is the mean and its standard error:");
     println!("{:>6}{}", "bits", rates.iter().map(|r| format!("{r:>12}")).collect::<String>());
     for (name, teams) in who {
         let Some(first) = teams.first() else { continue };
         let line = rates.map(|rate| {
-            let landed: Vec<f64> = teams.iter().map(|t| 100.0 * exam(t, o.flights, o.threads, 0, rate).landed).collect();
+            let landed = landed(teams, o, rate);
             let n = landed.len() as f64;
             let mean = landed.iter().sum::<f64>() / n;
             if landed.len() < 2 {
@@ -41,5 +46,21 @@ pub fn harm(who: &[(&str, Vec<Team>)], o: &Options) {
             format!("{mean:.1} ±{:.1}", (spread / n).sqrt())
         });
         println!("{:6}{}   {name}", first.flight(1).bits(), line.iter().map(|l| format!("{l:>12}")).collect::<String>());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::read;
+
+    #[test]
+    fn every_pilot_flies_landings_of_its_own() {
+        let o = Options { words: vec![], skip: 0, seeds: 1, lessons: 1, flips: 0.0, thrift: 1.0, threads: 2, flights: 40, out: None };
+        let pilot = Team::one(&read(concat!(env!("CARGO_MANIFEST_DIR"), "/../../pilots/8.txt")).expect("a pilot"));
+        let both = landed(&[pilot.clone(), pilot.clone()], &o, 20.0);
+        let after = |first| 100.0 * exam(&pilot, 40, 2, first, 20.0).landed;
+        assert_eq!(both, [after(0), after(40)]);
+        assert!(both[0] != both[1], "{both:?}: would look alike anyway");
     }
 }

@@ -60,8 +60,8 @@ learns from those flights too, as if the damaged weights were its own. That this
 
 | Claim | Checked by |
 |---|---|
-| The gradients are right | finite differences (`cargo test`), and [PyTorch](../train/check.py), which works them out by itself: at most 5 · 10⁻¹⁶ apart, over whole flights of up to 559 steps |
-| The lander here is escapement's | [a test](../crates/lander/tests/same_as_c.rs) flies 600 landings in Rust and with escapement's own C, three quarters of them with nonsense brains, and compares the last bit of place, speed and tilt |
+| The gradients are right | finite differences (`cargo test`), and [PyTorch](../train/check.py), which works them out by itself: at most 5 · 10⁻¹⁵ apart, over whole flights of up to 559 steps, one of which runs out of time |
+| The lander here is escapement's | [a test](../crates/lander/tests/same_as_c.rs) flies 1,050 landings in Rust and with escapement's own C, 450 of them with nonsense brains and 450 with pilots that miss by a little, and compares the last bit of place, speed and tilt |
 | A pilot can land | landings on that lander, in whole numbers, not on the simulation it learned in; none of them was used to choose the pilot |
 | It can on a kernel | the same C as a task in QEMU, see [escapement](https://github.com/Tz-Ray/escapement/tree/main/demo/lander) |
 

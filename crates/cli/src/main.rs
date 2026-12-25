@@ -14,11 +14,12 @@ const HELP: &str = "greenhorn train NEURONS [--seeds N] [--lessons N] [--flips P
     weights is flipped with this probability.
 greenhorn exam WHO... [--flights N] [--skip N]   lets them fly the lander as it is on the kernel, in whole numbers. --skip: not the
     first N landings, for example because they were used to choose a pilot
-greenhorn bits WHO [--flights N]             flips each bit of the weights, one after the other
+greenhorn bits FILE [--flights N]            flips each bit of the weights, one after the other
 greenhorn harm WHO... [--flights N]          flips more and more bits, and compares pilots
 greenhorn law WHO... [--flights N]           reads what they have learned as two formulas, and flies those
 
-WHO is the file of a pilot, or a folder: then it is the mean over all pilots in it. Instead of one brain there can be several:
+WHO is the file of a pilot, or a folder: then all pilots in it, of which `harm` prints the mean. For `exam` and `harm` there can be
+several brains instead of one:
 acts:WHO  three copies that vote on each decision
 3x:WHO    three copies that vote on each bit
 top3:WHO  one, with two more copies of the upper three bits of each weight, which vote";
@@ -64,7 +65,11 @@ pub fn read(path: &str) -> Result<Vec<i8>, String> {
 fn parse(text: &str) -> Result<Vec<i8>, String> {
     let words = text.lines().filter(|l| !l.starts_with('#')).flat_map(str::split_whitespace);
     let weights = words.map(|w| w.parse().map_err(|e| format!("{w}: {e}"))).collect::<Result<Vec<i8>, _>>()?;
-    if weights.len() < 10 || weights.len() % 8 != 2 { Err(format!("no pilot has {} weights", weights.len())) } else { Ok(weights) }
+    if !(10..=8 * 64 + 2).contains(&weights.len()) || weights.len() % 8 != 2 {
+        Err(format!("no pilot has {} weights", weights.len()))
+    } else {
+        Ok(weights)
+    }
 }
 
 fn format(weights: &[i8], about: &str) -> String {
@@ -125,8 +130,8 @@ fn train(o: &Options) -> Result<(), String> {
     Ok(())
 }
 
-/// The teams that a word on the command line means: one for each pilot in a folder
-fn teams(word: &str) -> Result<Vec<Team>, String> {
+/// The teams that a word on the command line means, with their names: one for each pilot in a folder
+fn teams(word: &str) -> Result<Vec<(String, Team)>, String> {
     let (way, path) = word.split_once(':').unwrap_or(("", word));
     let (copies, vote) = match way.strip_prefix("top").map(str::parse) {
         Some(Ok(top @ 1..=8)) => (3, Vote::Bits(top)),
@@ -141,7 +146,8 @@ fn teams(word: &str) -> Result<Vec<Team>, String> {
         files = entries.filter_map(|e| Some(e.ok()?.path().to_str()?.to_owned())).filter(|f| f.ends_with(".txt")).collect();
         files.sort();
     }
-    files.iter().map(|f| Ok(Team { brains: vec![read(f)?; copies], vote })).collect()
+    let way = &word[..word.len() - path.len()];
+    files.iter().map(|f| Ok((format!("{way}{f}"), Team { brains: vec![read(f)?; copies], vote }))).collect()
 }
 
 fn run() -> Result<(), String> {
@@ -153,21 +159,22 @@ fn run() -> Result<(), String> {
             let least: f64 = (o.skip + 1..=o.skip + o.flights).map(|seed| lander::least_fuel(&Team::nobody().flight(seed).craft)).sum();
             println!("Nobody can do it with less than {:.0} m/s of fuel.", least / f64::from(o.flights));
             for word in &o.words[1..] {
-                for team in teams(word)? {
-                    println!("{word}: {}", exam(&team, o.flights, o.threads, o.skip, 0.0));
+                for (name, team) in teams(word)? {
+                    println!("{name}: {}", exam(&team, o.flights, o.threads, o.skip, 0.0));
                 }
             }
             Ok(())
         }
         "law" => {
             for word in &o.words[1..] {
-                teams(word)?.iter().for_each(|team| law::print(word, team, &o));
+                teams(word)?.iter().for_each(|(name, team)| law::print(name, team, &o));
             }
             Ok(())
         }
         "bits" => harm::bits(&read(&o.words[1])?, &o),
         "harm" => {
-            let all: Result<Vec<_>, String> = o.words[1..].iter().map(|w| Ok((w.as_str(), teams(w)?))).collect();
+            let all: Result<Vec<_>, String> =
+                o.words[1..].iter().map(|w| Ok((w.as_str(), teams(w)?.into_iter().map(|(_, team)| team).collect()))).collect();
             harm::harm(&all?, &o);
             Ok(())
         }
@@ -191,5 +198,7 @@ mod tests {
         let weights: Vec<i8> = (0..66).map(|i| if i % 3 == 0 { -128 } else { (i * 37 % 256) as u8 as i8 }).collect();
         assert_eq!(parse(&format(&weights, "8 neurons")), Ok(weights));
         assert!(parse("1 2 3").is_err());
+        assert!(parse(&"1 ".repeat(8 * 64 + 2)).is_ok());
+        assert!(parse(&"1 ".repeat(8 * 65 + 2)).is_err());
     }
 }
