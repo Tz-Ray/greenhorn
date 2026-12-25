@@ -150,6 +150,9 @@ mod tests {
         pilot.weights.iter_mut().for_each(|w| *w = 0.05 * random.bell());
         let mut recorder = Recorder::default();
         for seed in 0..6 {
+            // Every other pilot pushes more than it weighs, and is still in the air when the time is up.
+            let late = seed % 2 == 1;
+            pilot.weights[7 * 6] = if late { 0.5 } else { 0.0 };
             let mut fly = |pilot: &Pilot| {
                 let end = recorder.fly(pilot, 12.0, &mut Random::new(seed));
                 let mut slopes = vec![0.0; pilot.weights.len()];
@@ -157,6 +160,7 @@ mod tests {
             };
             let (loss, slopes, end) = fly(&pilot);
             println!("{loss} {end:?}");
+            assert_eq!(end.down, !late);
             for i in 0..slopes.len() {
                 let mut moved = |by: f64| {
                     let mut p = pilot.clone();

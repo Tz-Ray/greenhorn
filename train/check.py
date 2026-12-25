@@ -7,7 +7,7 @@ import torch
 
 import craft
 
-worst, flights = 0.0, 0
+worst, ends = 0.0, []
 for line in sys.stdin:
     f = json.loads(line)
     weights = torch.tensor(f["weights"], dtype=torch.float64, requires_grad=True)
@@ -17,7 +17,9 @@ for line in sys.stdin:
     loss.backward()
     away = ((weights.grad - numbers["slopes"]).norm() / weights.grad.norm()).item()
     assert down == f["down"] and abs(loss.item() - f["loss"]) < 1e-9 * (1 + abs(f["loss"])), (loss.item(), f["loss"])
-    worst, flights = max(worst, away), flights + 1
+    assert away <= 1e-7, away  # not a number is not close either
+    worst = max(worst, away)
+    ends.append(down)
     print(f"from {f['height']:6.0f} m, {len(f['gusts']):4} steps, {'down' if down else 'not down'}: loss {loss.item():.9f}, gradients differ by {away:.1e}")
-print(f"{flights} flights, at most {worst:.1e} apart")
-sys.exit(worst > 1e-7 or flights == 0)
+print(f"{len(ends)} flights, at most {worst:.1e} apart")
+assert True in ends and False in ends, "some have to come down, and some to run out of time"
