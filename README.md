@@ -53,7 +53,8 @@ with 8 neurons have mostly landed after 32 seconds, so about a fifth of their fl
 
 - **Hardened** means that 1 % of its bits were flipped in half of its practice flights. It costs no memory and helps at every rate. It costs fuel:
   227 m/s instead of 178.
-- **Hardening also helps without any damage.** All eight hardened pilots land 99.98 % or more, while the others vary from 99.60 to 100.00 %.
+- **Hardening also helps without any damage.** On 10,000 landings, all eight hardened pilots land 99.94 % or more, while the others vary from
+  99.57 to 100.00 %.
 - **Let the bits vote, not the pilots.** Three copies that vote on what to do are three brains that are all slightly wrong. Voting on each bit repairs them.
 - **The upper bits are what matters.** A hardened pilot with copies of three bits in eight does about as well as a plain one with everything three times,
   in 116 bytes instead of 198.

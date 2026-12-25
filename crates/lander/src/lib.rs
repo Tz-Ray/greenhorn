@@ -91,7 +91,8 @@ impl Flight {
         }
     }
 
-    /// Flips a bit of the team. Those of the second brain follow those of the first.
+    /// Flips a bit of the team. Those of the second brain follow those of the first. Bit 0 of a weight is its highest here, while [`Brain::flip`]
+    /// counts from its lowest.
     pub fn flip(&mut self, mut bit: usize) {
         for i in 0..self.team.len() {
             let brain = &mut self.team[i];
