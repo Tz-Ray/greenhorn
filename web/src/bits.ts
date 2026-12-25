@@ -108,10 +108,10 @@ export class Bits {
         this.say();
     }
 
-    /** Screen readers read this out whenever it changes, but not while the bits are still being tried. */
+    /** Screen readers read this out whenever it changes, but not while a pilot learns or the bits are still being tried. */
     private say(): void {
         const text = this.words();
-        this.about.ariaBusy = String(this.at < 0 && this.weak !== undefined && this.weak.failed.includes(-1));
+        this.about.ariaBusy = String(!this.open || (this.at < 0 && this.weak !== undefined && this.weak.failed.includes(-1)));
         if (this.about.textContent !== text) this.about.textContent = text;
     }
 

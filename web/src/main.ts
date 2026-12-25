@@ -362,6 +362,10 @@ heal.addEventListener('click', () => {
     // It is switched off now, and cannot keep the focus.
     shoot.focus();
 });
+// Enter may still be held down after healing. That is no wish to flip a bit.
+shoot.addEventListener('keydown', (e) => {
+    if (e.repeat) e.preventDefault();
+});
 shoot.addEventListener('click', () => {
     flip([Math.floor(Math.random() * 8 * weights.length)]);
 });
