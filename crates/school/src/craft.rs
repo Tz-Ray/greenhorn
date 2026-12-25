@@ -39,6 +39,7 @@ pub struct World {
 impl Default for World {
     fn default() -> World {
         let (lag, keep) = lags();
+        // Twice the wind of the lander itself, which has a standard deviation of 0.121 m/s²: `noise` there gives half of what it is asked for.
         World { lag, keep, gust: 0.242 * (1.0 - keep * keep).sqrt() }
     }
 }

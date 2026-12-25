@@ -41,8 +41,21 @@ pub fn random_bits(state: &mut u32) -> u32 {
     x
 }
 
-/// Bell-shaped, with the given standard deviation
+/// Bell-shaped. The standard deviation is half of `deviation`, as in escapement.
 pub fn noise(state: &mut u32, deviation: Fix) -> Fix {
     let sum: i32 = (0..4).map(|_| (random_bits(state) >> 16) as i32 - 32768).sum();
     times(sum, times(deviation, fix(0.866_025_4)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn noise_has_half_the_deviation() {
+        let (mut random, count) = (1, 100_000);
+        let square = |x: Fix| (f64::from(x) / 65536.0).powi(2);
+        let deviation = ((0..count).map(|_| square(noise(&mut random, fix(1.0)))).sum::<f64>() / f64::from(count)).sqrt();
+        assert!((deviation - 0.5).abs() < 0.005, "{deviation}");
+    }
 }
